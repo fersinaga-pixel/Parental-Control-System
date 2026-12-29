@@ -1,0 +1,56 @@
+
+name: Build Parental Control APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extract project ZIP
+        run: |
+          ZIP_FILE="$(find . -maxdepth 2 -type f -iname 'Parental-Control-System.zip' -print -quit)"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP Parental-Control-System.zip tidak ditemukan"
+            exit 1
+          fi
+          unzip -q "$ZIP_FILE" -d extracted
+          test -f extracted/Parental-Control-System/settings.gradle
+
+      - name: Build both APKs
+        run: |
+          gradle --no-daemon \
+            -p extracted/Parental-Control-System \
+            :parent-app:assembleDebug \
+            :child-agent:assembleDebug
+
+      - name: Upload APK files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Parental-Control-APKs
+          path: |
+            extracted/Parental-Control-System/parent-app/build/outputs/apk/debug/*.apk
+            extracted/Parental-Control-System/child-agent/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
